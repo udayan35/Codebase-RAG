@@ -2,16 +2,12 @@ services:
   - type: web
     name: codebase-rag
     runtime: docker
-    plan: starter
-    autoDeploy: true
+    plan: free
+    autoDeployTrigger: commit
     healthCheckPath: /api/health
-    disk:
-      name: codebase-rag-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: DATA_DIR
-        value: /data
+        value: /tmp/codebase-rag
       - key: EMBED_MODEL
         value: none
       - key: RERANK

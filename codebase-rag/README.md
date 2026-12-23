@@ -99,39 +99,42 @@ docker run --env-file .env -p 8000:8000 codebase-rag
 
 ## Deploy on Render
 
-The repository includes `render.yaml`, a Docker runtime, persistent data configuration,
-and `/api/health` for Render health checks.
+The repository includes a Render Blueprint (`render.yaml`) for a free Docker web
+service. It uses the Dockerfile, sets `/api/health` as the health check, and disables
+dense embeddings and reranking to reduce resource use.
 
-1. Push the project to GitHub. Keep `.env` and API keys out of Git.
-2. Create a Groq API key at <https://console.groq.com/> and verify that `openai/gpt-oss-20b`
-   is available to the account, or choose another Groq model.
-3. In Render, select **New > Blueprint**, connect the GitHub repository, and choose
-   this repository. Render reads `render.yaml` and creates a Docker web service.
-4. When Render asks for environment variables, enter the Groq key for `GROQ_API_KEY`.
-   The blueprint also sets:
-   - `DATA_DIR=/data`
-   - `EMBED_MODEL=none`
-   - `RERANK=0`
-   - `GROQ_MODEL=openai/gpt-oss-20b`
-5. Approve the starter plan and 1 GB persistent disk. The blueprint mounts this disk at
-   `/data`, preserving SQLite conversations, cloned repositories, and indexes across deploys.
-6. Deploy and wait for the health check. Open the generated `https://<service>.onrender.com`
-   URL, then paste a public GitHub repository URL and select **Index repository**.
+1. Push this project to a GitHub, GitLab, or Bitbucket repository. Keep `.env` and
+   API keys out of Git.
+2. In Render, choose **New > Blueprint**, connect the repository, and select it.
+   Render reads `render.yaml` from the repository root.
+3. When prompted, provide `GROQ_API_KEY` if you want generated answers. Render stores
+   this `sync: false` value as a secret. Without it, the app still retrieves code but
+   does not generate Groq answers.
+4. Apply the Blueprint and wait for the service to become live. Open its
+   `https://<service>.onrender.com` URL, then index a public GitHub repository.
+   Verify the service by opening `https://<service>.onrender.com/api/health`.
 
-### Render configuration
+### Free service limitations
 
-- The Docker startup command reads Render's `PORT` environment variable automatically.
-- Dense retrieval is disabled in `render.yaml` to keep the starter deployment small.
-  To enable it, set `EMBED_MODEL=BAAI/bge-small-en-v1.5` and install
-  `sentence-transformers` plus its optional dependencies.
-- Set `RERANK=1` only after enabling Sentence Transformers and allocating enough memory.
-- Without `GROQ_API_KEY`, the app remains usable for BM25 retrieval but does not generate
-  Groq answers.
-- The blueprint uses a paid starter plan because Render persistent disks require an
-  appropriate paid plan. Free web services can be deployed manually, but local data may
-  be lost whenever the instance restarts or redeploys.
-- This demo has no authentication or rate limiting. Add both before exposing it publicly
-  to untrusted users.
+- The Blueprint uses Render's Free compute plan (512 MB RAM). The service spins down
+  after 15 minutes without traffic and can take about a minute to start again. Free
+  services also have monthly instance-hour, bandwidth, and build-pipeline limits; see
+  [Render's free-instance limits](https://render.com/docs/free).
+- This app stores cloned repositories, indexes, and chat history on the local
+  filesystem. The Blueprint puts them under `/tmp/codebase-rag`; **Render deletes
+  this data when the free service spins down, restarts, or redeploys.** Re-index
+  repositories after those events, and expect chat history to be lost. Keep indexed
+  repositories small because free instances have limited memory and CPU.
+- Dense retrieval and reranking are disabled. The app has no authentication or rate
+  limiting; do not expose it to untrusted users without adding access controls.
+
+### Keep data with a paid disk
+
+Render persistent disks require a paid web service. To retain data across restarts,
+upgrade the service to a paid compute plan, attach a disk mounted at `/data`, and set
+`DATA_DIR=/data` in the service's environment variables. Only files written under
+`/data` will persist. Check [Render's pricing](https://render.com/pricing) before
+upgrading; the Free Blueprint intentionally does not create a paid service or disk.
 
 ## Evaluate
 ```bash

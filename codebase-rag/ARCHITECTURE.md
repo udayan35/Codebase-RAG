@@ -356,6 +356,23 @@ docker run --env-file .env -p 8000:8000 codebase-rag
 With the default `data` directory, previous data can be cleared by stopping the server
 and removing `data\repos`, `data\indexes`, and `data\conversations.sqlite3`.
 
+## Render deployment
+
+`render.yaml` defines a Docker web service that builds from the repository's
+`Dockerfile`, checks `/api/health`, and sets `DATA_DIR=/tmp/codebase-rag`. The Docker
+startup command and container health check both use Render's `PORT` environment
+variable; the server binds to `0.0.0.0`.
+
+The Blueprint uses Render's Free compute plan. Its filesystem is ephemeral, so cloned
+repositories, generated indexes, and the SQLite conversation database are lost when
+the service spins down, restarts, or redeploys. This means a repository must be
+re-indexed after those events. Free instances also have limited CPU and memory, so
+dense embeddings and reranking are disabled and large repositories may not fit.
+
+For persistent local data, use a paid Render web-service plan with a disk mounted at
+`/data` and set `DATA_DIR=/data`. Render only preserves files written under the disk's
+mount path; a disk-backed service is limited to one instance.
+
 ## Evaluation
 
 Run the bundled evaluation against a local checkout:
