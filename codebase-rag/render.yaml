@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: codebase-rag
+    runtime: docker
+    plan: starter
+    autoDeploy: true
+    healthCheckPath: /api/health
+    disk:
+      name: codebase-rag-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: EMBED_MODEL
+        value: none
+      - key: RERANK
+        value: "0"
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_API_KEY
+        sync: false

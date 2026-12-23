@@ -1,0 +1,10 @@
+[
+ {"q": "where are redirects followed and the redirect limit enforced", "files": ["src/requests/sessions.py"]},
+ {"q": "how is the HTTP basic auth header built", "files": ["src/requests/auth.py"]},
+ {"q": "how are cookies merged into a prepared request", "files": ["src/requests/cookies.py", "src/requests/sessions.py", "src/requests/models.py"]},
+ {"q": "how is the JSON body encoded when json= is passed", "files": ["src/requests/models.py"]},
+ {"q": "how are retries and connection pooling configured on the adapter", "files": ["src/requests/adapters.py"]},
+ {"q": "how are proxies chosen from environment variables", "files": ["src/requests/utils.py", "src/requests/sessions.py"]},
+ {"q": "where is the exception raised for an HTTP error status", "files": ["src/requests/models.py"]},
+ {"q": "how does requests guess the response encoding", "files": ["src/requests/utils.py", "src/requests/models.py"]}
+]

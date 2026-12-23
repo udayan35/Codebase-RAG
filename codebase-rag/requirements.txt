@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+rank-bm25
+numpy
+httpx
+python-dotenv
+langgraph
+# optional, enables dense retrieval + reranking:
+# sentence-transformers

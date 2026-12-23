@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f7fb">
+<title>Codebase RAG - Ask your codebase</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page:#f5f7fb; --surface:#fff; --ink:#192438; --muted:#718096; --line:#e4e9f1;
+    --blue:#4f6df5; --blue-dark:#3a56d4; --blue-soft:#eef1ff; --green:#14846b;
+    --green-soft:#e9f7f2; --amber:#986300; --amber-soft:#fff5da; --shadow:0 12px 36px #26395a0d;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  button,input,select,textarea { font:inherit; }
+  button { cursor:pointer; }
+  .topbar { height:70px; display:flex; align-items:center; justify-content:space-between; padding:0 max(24px,calc((100vw - 1180px)/2)); background:#ffffffd9; border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:11px; color:var(--ink); text-decoration:none; font-weight:750; letter-spacing:-.03em; }
+  .brand-mark { width:35px; height:35px; display:grid; place-items:center; border-radius:11px; color:white; background:linear-gradient(145deg,#7187ff,#4b5de0); box-shadow:0 5px 12px #5269e33b; }
+  .brand-mark svg { width:20px; height:20px; }
+  .top-note { color:var(--muted); font-size:13px; }
+  main { max-width:1100px; margin:0 auto; padding:55px 24px 80px; }
+  .hero { margin:0 auto 34px; max-width:740px; text-align:center; }
+  .eyebrow { color:var(--blue); font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+  h1 { margin:10px 0 9px; font-size:clamp(30px,5vw,43px); letter-spacing:-.055em; line-height:1.13; }
+  .hero p { max-width:590px; margin:0 auto; color:var(--muted); font-size:16px; }
+  .layout { display:grid; grid-template-columns:290px minmax(0,1fr); align-items:start; gap:20px; }
+  .panel { border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:var(--shadow); }
+  .sidebar { padding:21px; }
+  .section-label { margin:0 0 12px; color:#53627a; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+  .field-label { display:block; margin:17px 0 7px; color:#384860; font-size:13px; font-weight:650; }
+  .input,.select,.question { width:100%; min-width:0; border:1px solid #dce3ed; border-radius:9px; outline:none; background:#fff; color:var(--ink); transition:border-color .15s,box-shadow .15s; }
+  .input,.select { height:42px; padding:0 11px; }
+  .question { display:block; min-height:130px; padding:13px 14px; resize:vertical; line-height:1.6; }
+  .input:focus,.select:focus,.question:focus { border-color:#8799ff; box-shadow:0 0 0 3px #7187ff21; }
+  .input::placeholder,.question::placeholder { color:#a0aabc; }
+  .button { min-height:42px; border:0; border-radius:9px; padding:0 15px; font-weight:700; transition:background .15s,transform .15s,opacity .15s; }
+  .button:active:not(:disabled) { transform:translateY(1px); }
+  .button:disabled { cursor:wait; opacity:.58; }
+  .button-primary { background:var(--blue); color:white; }
+  .button-primary:hover:not(:disabled) { background:var(--blue-dark); }
+  .button-secondary { border:1px solid var(--line); background:white; color:#40516c; }
+  .button-secondary:hover:not(:disabled) { background:#f7f8fc; }
+  .full { width:100%; margin-top:10px; }
+  .repo-row { display:flex; gap:7px; }
+  .repo-row .select { flex:1; }
+  .chat-list { display:grid; gap:6px; max-height:260px; overflow:auto; }
+  .chat-item { width:100%; overflow:hidden; border:1px solid transparent; border-radius:8px; padding:9px 10px; background:#f7f9fc; color:#52617a; text-align:left; }
+  .chat-item:hover,.chat-item.active { border-color:#cdd5ff; background:#f0f2ff; color:#3549ad; }
+  .chat-item strong,.chat-item span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chat-item strong { font-size:12px; font-weight:700; }
+  .chat-item span { margin-top:3px; color:var(--muted); font-size:10px; }
+  .chat-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:17px 0 9px; }
+  .chat-actions .section-label { margin:0; }
+  .new-chat { min-height:30px; border:1px solid var(--line); border-radius:7px; padding:0 8px; background:#fff; color:#52617a; font-size:11px; font-weight:700; }
+  .new-chat:hover { border-color:#b9c3ff; color:var(--blue-dark); }
+  .divider { height:1px; margin:21px 0; background:var(--line); }
+  .hint { margin:9px 0 0; color:var(--muted); font-size:12px; }
+  .privacy { display:flex; gap:9px; margin-top:18px; padding:11px; border-radius:10px; background:#f7f9fc; color:#718096; font-size:11px; line-height:1.5; }
+  .privacy svg { width:16px; height:16px; flex:none; margin-top:1px; color:var(--green); }
+  .workspace { min-width:0; }
+  .composer { padding:22px; }
+  .composer-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .composer-head .section-label { margin:0; }
+  .mode-group { display:flex; gap:3px; padding:3px; border-radius:9px; background:#f1f3f8; }
+  .mode-button { border:0; border-radius:7px; padding:6px 10px; background:transparent; color:#77849a; font-size:12px; font-weight:700; }
+  .mode-button[aria-pressed="true"] { background:white; color:var(--blue-dark); box-shadow:0 1px 4px #202d4514; }
+  .question-wrap { position:relative; margin-top:15px; }
+  .question { padding-bottom:31px; }
+  .keyboard-hint { position:absolute; right:12px; bottom:9px; color:#9aa5b5; font-size:11px; pointer-events:none; }
+  .suggestions { display:flex; flex-wrap:wrap; gap:7px; margin:12px 0 17px; }
+  .suggestion { border:1px solid var(--line); border-radius:999px; padding:6px 10px; background:white; color:#596982; font-size:11px; transition:all .15s; }
+  .suggestion:hover { border-color:#b9c3ff; background:#f7f8ff; color:var(--blue-dark); }
+  .ask-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .ask-info { color:var(--muted); font-size:12px; }
+  .ask-button { display:flex; align-items:center; justify-content:center; gap:8px; min-width:116px; }
+  .ask-button svg { width:16px; height:16px; }
+  #status { display:none; margin-top:12px; padding:10px 12px; border-radius:9px; font-size:13px; }
+  #status.visible { display:block; }
+  #status.error { background:#fff0ef; color:#a23a35; }
+  #status.info { background:#f1f4ff; color:#4c5f9a; }
+  #status.success { background:var(--green-soft); color:#24715f; }
+  .answer-panel { margin-top:18px; overflow:hidden; }
+  .answer-top { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line); }
+  .answer-title { display:flex; align-items:center; gap:9px; margin:0; font-size:14px; font-weight:750; }
+  .answer-title svg { width:18px; height:18px; color:var(--blue); }
+  .badge { display:inline-flex; align-items:center; border-radius:99px; padding:4px 8px; background:var(--green-soft); color:var(--green); font-size:10px; font-weight:750; }
+  .badge.low { background:var(--amber-soft); color:var(--amber); }
+  .answer-body { max-height:calc(100vh - 240px); min-height:190px; overflow:auto; padding:22px; }
+  .messages { display:flex; flex-direction:column; gap:16px; }
+  .message { width:min(100%,760px); }
+  .message.user { align-self:flex-end; width:auto; max-width:82%; }
+  .message-meta { display:flex; align-items:center; gap:8px; margin-bottom:6px; color:#748198; font-size:11px; font-weight:700; }
+  .message.user .message-meta { justify-content:flex-end; }
+  .message-content { color:#35445a; line-height:1.75; overflow-wrap:anywhere; }
+  .message.user .message-content { border:1px solid #dfe4ff; border-radius:13px 13px 3px 13px; padding:10px 14px; background:#f0f2ff; color:#28375b; white-space:pre-wrap; }
+  .message-content > :first-child { margin-top:0; }
+  .message-content > :last-child { margin-bottom:0; }
+  .message-content h2,.message-content h3,.message-content h4 { margin:20px 0 7px; color:#202d43; line-height:1.35; letter-spacing:-.02em; }
+  .message-content h2 { font-size:19px; }
+  .message-content h3 { font-size:16px; }
+  .message-content h4 { font-size:14px; }
+  .message-content p { margin:8px 0; }
+  .message-content ul,.message-content ol { margin:8px 0 13px; padding-left:23px; }
+  .message-content li { margin:5px 0; padding-left:3px; }
+  .message-content li::marker { color:var(--blue); }
+  .message-content blockquote { margin:12px 0; padding:8px 13px; border-left:3px solid #aebaff; border-radius:0 7px 7px 0; background:#f7f8ff; color:#596982; }
+  .message-content code { border-radius:5px; padding:2px 5px; background:#f0f2f7; color:#4359ba; font: .9em ui-monospace,SFMono-Regular,Consolas,monospace; }
+  .message-content pre { overflow:auto; margin:11px 0 15px; padding:14px; border:1px solid var(--line); border-radius:10px; background:#f7f8fb; color:#35445a; font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  .message-content pre code { padding:0; background:none; color:inherit; }
+  .message-content a { color:var(--blue-dark); text-decoration:underline; text-underline-offset:2px; }
+  .message-content a.source-cite { display:inline-block; margin:0 1px; border-radius:5px; padding:0 4px; background:var(--blue-soft); color:var(--blue-dark); font-size:.8em; font-weight:750; text-decoration:none; vertical-align:2px; }
+  .message-content a.source-cite:hover { background:#dfe5ff; }
+  .answer-placeholder { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:150px; color:#8793a7; text-align:center; }
+  .placeholder-icon { display:grid; place-items:center; width:42px; height:42px; margin-bottom:10px; border:1px solid var(--line); border-radius:13px; background:#fafbfe; color:#8290a8; }
+  .placeholder-icon svg { width:20px; height:20px; }
+  .answer-placeholder strong { color:#596982; font-size:13px; }
+  .answer-placeholder span { margin-top:3px; font-size:12px; }
+  .citations { margin-top:19px; }
+  .citations-heading { margin:0 0 9px; color:#66758b; font-size:11px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; }
+  .citation { margin:7px 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .citation summary { display:flex; align-items:center; gap:8px; padding:10px 12px; cursor:pointer; list-style:none; color:#40516c; font-size:12px; font-weight:650; overflow-wrap:anywhere; }
+  .citation summary::-webkit-details-marker { display:none; }
+  .citation summary::before { content:"+"; display:grid; place-items:center; width:17px; height:17px; flex:none; border-radius:5px; background:#f0f3f9; color:#718096; }
+  .citation[open] summary::before { content:"-"; }
+  .citation pre { max-height:330px; overflow:auto; margin:0; padding:13px; border-top:1px solid var(--line); border-radius:0 0 10px 10px; background:#f8f9fc; color:#44536a; font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .spinner { width:15px; height:15px; border:2px solid #ffffff65; border-top-color:white; border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media(max-width:760px) {
+    .topbar { height:60px; padding:0 18px; }
+    main { padding:35px 15px 55px; }
+    .layout { grid-template-columns:1fr; }
+    .sidebar { order:2; }
+    .workspace { order:1; }
+    .top-note { font-size:11px; }
+  }
+  @media(max-width:470px) {
+    .hero { margin-bottom:24px; }
+    .composer,.sidebar { padding:16px; }
+    .composer-head { align-items:flex-start; flex-direction:column; }
+    .mode-group { width:100%; }
+    .mode-button { flex:1; }
+    .ask-row { align-items:stretch; flex-direction:column; }
+    .ask-button { width:100%; }
+    .answer-body { padding:16px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Codebase RAG home">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M8.5 7 3.75 12l4.75 5M15.5 7l4.75 5-4.75 5M13.5 4l-3 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span>Codebase RAG</span>
+  </a>
+  <span class="top-note">Ask questions. Explore how it works.</span>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">Your repository, understood</div>
+    <h1>Get to know any codebase.</h1>
+    <p>Index a public GitHub repository, ask about its architecture or dive into a specific implementation.</p>
+  </section>
+
+  <div class="layout">
+    <aside class="panel sidebar" aria-label="Repository settings">
+      <h2 class="section-label">Your workspace</h2>
+      <label class="field-label" for="url">Add a repository</label>
+      <input class="input" id="url" type="url" placeholder="https://github.com/owner/repo" autocomplete="url">
+      <button class="button button-primary full" id="idxBtn" type="button">Index repository</button>
+      <p class="hint">Public GitHub repositories only. First indexing may take a moment.</p>
+
+      <div class="divider"></div>
+      <label class="field-label" for="repo">Selected repository</label>
+      <div class="repo-row">
+        <select class="select" id="repo" aria-label="Indexed repository">
+          <option value="">Loading repositories...</option>
+        </select>
+        <button class="button button-secondary" id="refreshBtn" type="button" aria-label="Refresh repository list" title="Refresh repository list">↻</button>
+      </div>
+      <div class="chat-actions">
+        <h3 class="section-label">Recent chats</h3>
+        <button class="new-chat" id="newChatBtn" type="button">+ New chat</button>
+      </div>
+      <div class="chat-list" id="chatList" aria-label="Recent conversations"></div>
+      <div class="privacy">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.9 8-7 10-4.1-2-7-5.5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Code is retrieved from the selected repository. Answers are generated by your configured Groq model.</span>
+      </div>
+    </aside>
+
+    <section class="workspace" aria-label="Ask your codebase">
+      <div class="panel composer">
+        <div class="composer-head">
+          <h2 class="section-label">What would you like to know?</h2>
+          <div class="mode-group" role="group" aria-label="Question type">
+            <button class="mode-button" type="button" data-scope="auto" aria-pressed="true">Auto</button>
+            <button class="mode-button" type="button" data-scope="overview" aria-pressed="false">Overview</button>
+            <button class="mode-button" type="button" data-scope="focused" aria-pressed="false">Code detail</button>
+          </div>
+        </div>
+        <div class="question-wrap">
+          <textarea class="question" id="q" placeholder="Ask about the project architecture, or find a specific function..." aria-label="Your question"></textarea>
+          <span class="keyboard-hint">Ctrl + Enter to ask</span>
+        </div>
+        <div class="suggestions" aria-label="Example questions">
+          <button class="suggestion" type="button" data-question="Explain the architecture and major functionalities of this project.">Explain the architecture</button>
+          <button class="suggestion" type="button" data-question="What are the main components and how do they work together?">Main components</button>
+          <button class="suggestion" type="button" data-question="Where is the request handled and what is the flow?">Trace a request</button>
+        </div>
+        <div class="ask-row">
+          <span class="ask-info" id="searchInfo">Answers include supporting files and code citations.</span>
+          <button class="button button-primary ask-button" id="askBtn" type="button">
+            <span>Ask question</span>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div id="status" role="status" aria-live="polite"></div>
+      </div>
+
+      <section class="panel answer-panel" aria-label="Conversation">
+        <div class="answer-top">
+          <h2 class="answer-title">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-5.2 15.2L6 21l3.5-1.6A8.5 8.5 0 1 0 12 3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 10h6M9 13h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            Conversation
+          </h2>
+        </div>
+        <div class="answer-body" id="answerBody">
+          <div id="emptyState" class="answer-placeholder">
+            <span class="placeholder-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M7 3.75h7l4 4V20a.75.75 0 0 1-.75.75h-10.5A.75.75 0 0 1 6 20V4.5a.75.75 0 0 1 .75-.75Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 4v4h4M9 13h6M9 16h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </span>
+            <strong>Your answer will appear here</strong>
+            <span>Choose a repository and ask a question to get started.</span>
+          </div>
+          <div id="messages" class="messages" role="log" aria-live="polite" hidden></div>
+        </div>
+      </section>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let scope = "auto";
+let conversationId = null;
+let conversationRepo = null;
+
+function setStatus(message, kind = "info") {
+  const el = $("status");
+  el.textContent = message;
+  el.className = message ? `visible ${kind}` : "";
+}
+
+async function requestJson(path, body) {
+  const response = await fetch(path, body ? {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body)
+  } : {});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Request failed.");
+  return data;
+}
+
+async function loadRepos(selected = "") {
+  const repos = await requestJson("/api/repos");
+  const select = $("repo");
+  select.replaceChildren();
+  if (!repos.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No repositories indexed";
+    select.append(option);
+    return;
+  }
+  repos.forEach(name => {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name.replace("__", "/");
+    select.append(option);
+  });
+  if (selected && repos.includes(selected)) select.value = selected;
+}
+
+function addCitation(container, citation, number, sourcePrefix) {
+  const details = document.createElement("details");
+  details.className = "citation";
+  details.id = `${sourcePrefix}-source-${number}`;
+  const summary = document.createElement("summary");
+  summary.textContent = `[${number}] ${citation.path}:${citation.start}-${citation.end}${citation.symbol ? ` · ${citation.symbol}` : ""}`;
+  const code = document.createElement("pre");
+  code.textContent = citation.text;
+  details.append(summary, code);
+  container.append(details);
+}
+
+function renderInline(text, container, citationCount, sourcePrefix) {
+  const pattern = /(\[[1-9]\d*\]|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|https?:\/\/[^\s<]+)/g;
+  let offset = 0;
+  for (const match of text.matchAll(pattern)) {
+    container.append(document.createTextNode(text.slice(offset, match.index)));
+    const token = match[0];
+    const citation = token.match(/^\[(\d+)\]$/);
+    const link = token.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+    let node;
+    if (citation && Number(citation[1]) <= citationCount) {
+      node = document.createElement("a");
+      node.className = "source-cite";
+      node.href = `#${sourcePrefix}-source-${citation[1]}`;
+      node.dataset.source = `${sourcePrefix}-source-${citation[1]}`;
+      node.textContent = token;
+      node.title = "Open cited source";
+    } else if (link || /^https?:\/\//.test(token)) {
+      node = document.createElement("a");
+      node.href = link ? link[2] : token.replace(/[.,;!?]+$/, "");
+      node.textContent = link ? link[1] : token;
+      node.target = "_blank";
+      node.rel = "noopener noreferrer";
+    } else if (token.startsWith("`")) {
+      node = document.createElement("code");
+      node.textContent = token.slice(1, -1);
+    } else if (token.startsWith("**")) {
+      node = document.createElement("strong");
+      node.textContent = token.slice(2, -2);
+    } else {
+      node = document.createElement("em");
+      node.textContent = token.slice(1, -1);
+    }
+    container.append(node);
+    offset = match.index + token.length;
+  }
+  container.append(document.createTextNode(text.slice(offset)));
+}
+
+function renderAnswer(markdown, container, citationCount, sourcePrefix) {
+  container.replaceChildren();
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  let paragraph = [];
+  let list = null;
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const node = document.createElement("p");
+    renderInline(paragraph.join(" "), node, citationCount, sourcePrefix);
+    container.append(node);
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (!list) return;
+    container.append(list.node);
+    list = null;
+  };
+  const flushText = () => {
+    flushParagraph();
+    flushList();
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      flushText();
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) codeLines.push(lines[i++]);
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.textContent = codeLines.join("\n");
+      pre.append(code);
+      container.append(pre);
+      continue;
+    }
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      flushText();
+      const node = document.createElement(`h${Math.min(heading[1].length + 1, 5)}`);
+      renderInline(heading[2], node, citationCount, sourcePrefix);
+      container.append(node);
+      continue;
+    }
+    const item = line.match(/^\s*([-*+]|\d+[.)])\s+(.+)$/);
+    if (item) {
+      flushParagraph();
+      const ordered = /^\d/.test(item[1]);
+      const type = ordered ? "ol" : "ul";
+      if (list && list.type !== type) flushList();
+      if (!list) list = {type, node: document.createElement(type)};
+      const li = document.createElement("li");
+      renderInline(item[2], li, citationCount, sourcePrefix);
+      list.node.append(li);
+      continue;
+    }
+    if (/^\s*>/.test(line)) {
+      flushText();
+      const quote = document.createElement("blockquote");
+      renderInline(line.replace(/^\s*>\s?/, ""), quote, citationCount, sourcePrefix);
+      container.append(quote);
+      continue;
+    }
+    if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+      flushText();
+      const rule = document.createElement("hr");
+      container.append(rule);
+      continue;
+    }
+    if (!line.trim()) {
+      flushText();
+      continue;
+    }
+    flushList();
+    paragraph.push(line.trim());
+  }
+  flushText();
+}
+
+function clearMessages() {
+  $("messages").hidden = true;
+  $("messages").replaceChildren();
+  $("emptyState").hidden = false;
+}
+
+function addChatMessage(message) {
+  const article = document.createElement("article");
+  article.className = `message ${message.role}`;
+  const sourcePrefix = `message-${message.id || `draft-${Date.now()}`}`;
+  const meta = document.createElement("div");
+  meta.className = "message-meta";
+  const label = document.createElement("span");
+  label.textContent = message.role === "user" ? "You" : "Codebase RAG";
+  meta.append(label);
+  if (message.role === "assistant" && message.confident !== null && message.confident !== undefined) {
+    const badge = document.createElement("span");
+    badge.className = `badge${message.confident ? "" : " low"}`;
+    badge.textContent = message.confident ? "Sources found" : "Check sources";
+    meta.append(badge);
+  }
+  article.append(meta);
+
+  const content = document.createElement("div");
+  content.className = "message-content";
+  const citations = message.citations || [];
+  if (message.role === "assistant") {
+    renderAnswer(message.content, content, citations.length, sourcePrefix);
+  } else {
+    content.textContent = message.content;
+  }
+  article.append(content);
+
+  if (message.role === "assistant" && citations.length) {
+    const sourceList = document.createElement("div");
+    sourceList.className = "citations";
+    const heading = document.createElement("h3");
+    heading.className = "citations-heading";
+    heading.textContent = `Supporting code · ${citations.length} sources`;
+    sourceList.append(heading);
+    citations.forEach((citation, index) => addCitation(sourceList, citation, index + 1, sourcePrefix));
+    article.append(sourceList);
+  }
+  $("messages").append(article);
+  $("messages").hidden = false;
+  $("emptyState").hidden = true;
+  $("answerBody").scrollTop = $("answerBody").scrollHeight;
+}
+
+async function loadChats(activeId = conversationId) {
+  const list = $("chatList");
+  list.replaceChildren();
+  const repo = $("repo").value;
+  if (!repo) return;
+  const chats = await requestJson(`/api/conversations?repo=${encodeURIComponent(repo)}`);
+  if (!chats.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "Your conversations for this repository will show here.";
+    list.append(empty);
+    return;
+  }
+  chats.forEach(chat => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `chat-item${chat.id === activeId ? " active" : ""}`;
+    button.title = chat.title || "New conversation";
+    const title = document.createElement("strong");
+    title.textContent = (chat.title || "New conversation").replace(/\s+/g, " ").slice(0, 62);
+    const updated = document.createElement("span");
+    updated.textContent = new Date(chat.updated_at).toLocaleString();
+    button.append(title, updated);
+    button.addEventListener("click", () => loadConversation(chat.id));
+    list.append(button);
+  });
+}
+
+async function loadConversation(id) {
+  const conversation = await requestJson(`/api/conversations/${encodeURIComponent(id)}`);
+  conversationId = conversation.id;
+  conversationRepo = conversation.repo;
+  $("repo").value = conversation.repo;
+  $("messages").replaceChildren();
+  conversation.messages.forEach(addChatMessage);
+  if (!conversation.messages.length) clearMessages();
+  await loadChats(conversationId);
+  setStatus("");
+}
+
+function startNewChat(showStatus = true) {
+  conversationId = null;
+  conversationRepo = $("repo").value || null;
+  clearMessages();
+  document.querySelectorAll(".chat-item").forEach(item => item.classList.remove("active"));
+  if (showStatus) setStatus("New conversation ready. Ask a question to begin.", "info");
+}
+
+async function indexRepository() {
+  const button = $("idxBtn");
+  const url = $("url").value.trim();
+  if (!url) {
+    setStatus("Enter a public GitHub repository URL first.", "error");
+    $("url").focus();
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Indexing repository...";
+  setStatus("Cloning and indexing. Larger repositories may take a few minutes.", "info");
+  try {
+    const result = await requestJson("/api/index", {url});
+    await loadRepos(result.repo);
+    startNewChat(false);
+    await loadChats();
+    setStatus(`Indexed ${result.chunks} code chunks${result.dense ? " with local semantic search" : " with keyword search"}.`, "success");
+  } catch (error) {
+    setStatus(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Index repository";
+  }
+}
+
+async function askQuestion() {
+  const repo = $("repo").value;
+  const question = $("q").value.trim();
+  if (!repo) {
+    setStatus("Index or select a repository first.", "error");
+    return;
+  }
+  if (!question) {
+    setStatus("Type a question or choose one of the examples.", "error");
+    $("q").focus();
+    return;
+  }
+
+  const button = $("askBtn");
+  const previousConversation = conversationId;
+  button.disabled = true;
+  button.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Thinking...</span>';
+  setStatus(previousConversation ? "Reading the conversation and searching the repository..." : "Starting a chat and searching the repository...", "info");
+  try {
+    if (!conversationId || conversationRepo !== repo) {
+      const conversation = await requestJson("/api/conversations", {repo});
+      conversationId = conversation.id;
+      conversationRepo = repo;
+    }
+    addChatMessage({role: "user", content: question});
+    $("q").value = "";
+    await requestJson(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      question, mode: "hybrid", scope
+    });
+    await loadConversation(conversationId);
+    await loadChats(conversationId);
+  } catch (error) {
+    if (conversationId) {
+      try {
+        await loadConversation(conversationId);
+      } catch (loadError) {
+        setStatus(`${error.message} Conversation could not be refreshed: ${loadError.message}`, "error");
+        return;
+      }
+    }
+    setStatus(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '<span>Ask question</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+}
+
+document.querySelectorAll(".mode-button").forEach(button => {
+  button.addEventListener("click", () => {
+    scope = button.dataset.scope;
+    document.querySelectorAll(".mode-button").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    $("searchInfo").textContent = scope === "overview"
+      ? "Uses the project map and a wider range of source files."
+      : scope === "focused"
+        ? "Prioritizes specific code chunks and implementation details."
+        : "Automatically chooses a broad overview or focused code search.";
+  });
+});
+document.querySelectorAll(".suggestion").forEach(button => {
+  button.addEventListener("click", () => {
+    $("q").value = button.dataset.question;
+    if (button.dataset.question.toLowerCase().includes("architecture")) {
+      scope = "overview";
+      document.querySelectorAll(".mode-button").forEach(item => item.setAttribute("aria-pressed", String(item.dataset.scope === scope)));
+    }
+    $("q").focus();
+  });
+});
+$("idxBtn").addEventListener("click", indexRepository);
+$("askBtn").addEventListener("click", askQuestion);
+$("newChatBtn").addEventListener("click", () => startNewChat());
+$("refreshBtn").addEventListener("click", () => loadRepos($("repo").value).then(() => loadChats()).then(() => setStatus("Repository list refreshed.", "success")).catch(error => setStatus(error.message, "error")));
+$("repo").addEventListener("change", () => {
+  startNewChat(false);
+  loadChats().catch(error => setStatus(error.message, "error"));
+});
+$("messages").addEventListener("click", event => {
+  const link = event.target.closest("a.source-cite");
+  if (!link) return;
+  const source = $(link.dataset.source);
+  if (!source) return;
+  event.preventDefault();
+  source.open = true;
+  source.scrollIntoView({behavior:"smooth", block:"center"});
+});
+$("url").addEventListener("keydown", event => {
+  if (event.key === "Enter") indexRepository();
+});
+$("q").addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") askQuestion();
+});
+
+loadRepos().then(() => loadChats()).catch(error => setStatus(error.message, "error"));
+</script>
+</body>
+</html>
