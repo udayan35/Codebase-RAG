@@ -358,8 +358,9 @@ and removing `data\repos`, `data\indexes`, and `data\conversations.sqlite3`.
 
 ## Render deployment
 
-`render.yaml` defines a Docker web service that builds from the repository's
-`Dockerfile`, checks `/api/health`, and sets `DATA_DIR=/tmp/codebase-rag`. The Docker
+`render.yaml` is stored under `codebase-rag/` in the repository. The Blueprint sets
+the service root directory to `codebase-rag`, so Render finds the Dockerfile and app
+files there. It checks `/api/health` and sets `DATA_DIR=/tmp/codebase-rag`. The Docker
 startup command and container health check both use Render's `PORT` environment
 variable; the server binds to `0.0.0.0`.
 

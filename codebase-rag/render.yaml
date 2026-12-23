@@ -2,6 +2,7 @@ services:
   - type: web
     name: codebase-rag
     runtime: docker
+    rootDir: codebase-rag
     plan: free
     autoDeployTrigger: commit
     healthCheckPath: /api/health

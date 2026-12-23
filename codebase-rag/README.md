@@ -105,8 +105,10 @@ dense embeddings and reranking to reduce resource use.
 
 1. Push this project to a GitHub, GitLab, or Bitbucket repository. Keep `.env` and
    API keys out of Git.
-2. In Render, choose **New > Blueprint**, connect the repository, and select it.
-   Render reads `render.yaml` from the repository root.
+2. In Render, choose **New > Blueprint** and connect the repository. Set **Blueprint
+   Path** to `codebase-rag/render.yaml` (the file is in a subdirectory of this
+   repository, not at its root). The Blueprint sets the service's **Root Directory**
+   to `codebase-rag`, where the Dockerfile and app files are located.
 3. When prompted, provide `GROQ_API_KEY` if you want generated answers. Render stores
    this `sync: false` value as a secret. Without it, the app still retrieves code but
    does not generate Groq answers.
